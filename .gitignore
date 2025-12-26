@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.py[cod]
+*$py.class
+qdrant_storage/
+instance/
+.pytest_cache/
+.vscode/
+.idea/
+server_log*.txt
