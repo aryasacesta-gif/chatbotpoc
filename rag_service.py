@@ -1,4 +1,6 @@
 import os
+import hashlib
+import uuid
 import re
 import tiktoken
 from typing import List, Dict
@@ -132,7 +134,9 @@ class RagService:
                     print(f"Error reading PDF {filename}: {e}")
                     continue
 
+            print(f"  Extracted {len(text)} characters of text.")
             if text.strip():
+                print(f"  Text preview: {text[:500]}...")
                 chunks = self.chunk_text(text)
                 print(f"  Split into {len(chunks)} chunks. Generating embeddings...")
                 
@@ -146,7 +150,7 @@ class RagService:
                     
                     for j, chunk in enumerate(batch):
                         points.append(models.PointStruct(
-                            id=idx_offset + i + j,
+                            id=str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{title}_{i+j}")),
                             vector=embeddings[j],
                             payload={
                                 "text": chunk,
@@ -179,6 +183,10 @@ class RagService:
             limit=top_k
         )
         
+        print(f"DEBUG: Retrieved {len(search_result)} chunks")
+        for hit in search_result:
+            text_snippet = hit.payload.get('text', '')[:100].replace('\n', ' ')
+            print(f"  - Score: {hit.score:.4f}, Source: {hit.payload.get('title', 'Unknown')}, Text: {text_snippet}...")
         return [hit.payload for hit in search_result]
 
     def generate_answer(self, question: str, context_chunks: List[Dict]) -> Dict:
@@ -186,6 +194,9 @@ class RagService:
         # Use top 5 chunks for context
         relevant_context = "\n\n".join([c["text"] for c in context_chunks[:5]])
         sources = list(set([c["title"] for c in context_chunks[:5]]))
+        
+        print(f"DEBUG: Context length: {len(relevant_context)} chars")
+        print(f"DEBUG: Context snippet: {relevant_context[:200]}...")
         
         prompt = f"""You are a helpful assistant. Answer the question ONLY using the provided documents. 
 If the answer is not in the chunks, say: "I do not have enough information in the provided documents."
@@ -197,13 +208,20 @@ QUESTION:
 {question}
 """
 
-        response = self.openai_client.chat.completions.create(
-            model="gpt-4o",
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0
-        )
-        
-        answer = response.choices[0].message.content
+        print(f"DEBUG: Sending to OpenAI (model: gpt-4o-mini)...")
+        try:
+            response = self.openai_client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0,
+                timeout=30.0  # Force a timeout if OpenAI is slow
+            )
+            answer = response.choices[0].message.content
+            print(f"DEBUG: Received answer from OpenAI ({len(answer)} chars)")
+        except Exception as e:
+            print(f"DEBUG: OpenAI Error: {str(e)}")
+            answer = f"Error communicating with OpenAI: {str(e)}"
+
         return {
             "answer": answer,
             "sources": sources
