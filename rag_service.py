@@ -173,7 +173,7 @@ class RagService:
 
         return total_chunks
 
-    def retrieve_context(self, question: str, top_k: int = 10) -> List[Dict]:
+    def retrieve_context(self, question: str, top_k: int = 15) -> List[Dict]:
         """Retrieve top relevant chunks."""
         question_embedding = self.get_embedding(question)
         
@@ -190,16 +190,17 @@ class RagService:
         return [hit.payload for hit in search_result]
 
     def generate_answer(self, question: str, context_chunks: List[Dict]) -> Dict:
-        """Answer question using top 3-5 chunks as context."""
-        # Use top 5 chunks for context
-        relevant_context = "\n\n".join([c["text"] for c in context_chunks[:5]])
-        sources = list(set([c["title"] for c in context_chunks[:5]]))
+        """Answer question using top 5-7 chunks as context."""
+        # Use more chunks for context
+        relevant_context = "\n\n".join([c["text"] for c in context_chunks[:7]])
+        sources = list(set([c["title"] for c in context_chunks[:7]]))
         
         print(f"DEBUG: Context length: {len(relevant_context)} chars")
         print(f"DEBUG: Context snippet: {relevant_context[:200]}...")
         
-        prompt = f"""You are a helpful assistant. Answer the question ONLY using the provided documents. 
-If the answer is not in the chunks, say: "I do not have enough information in the provided documents."
+        prompt = f"""You are a knowledgeable assistant. Use the provided context to answer the user's question.
+If the context contains enough information to answer, provide a detailed response. 
+If the context clearly does not contain the answer, say: "I do not have enough information in the provided documents."
 
 CONTEXT:
 {relevant_context}
